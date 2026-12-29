@@ -33,7 +33,7 @@ body {
 button, input, select, textarea { font-family: inherit; }
 button, summary, select { touch-action: manipulation; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-header { height: 72px; }
+.headerInner { height: 72px; }
 .brand strong { font-size: 20px; }
 .logo { rotate: 0deg; transform: none; background: #ffffff07; }
 .hero h1 { letter-spacing: normal; font-size: clamp(3rem, 8vw, 5.25rem); line-height: 1.15; margin-block: 10px 16px; }
@@ -203,8 +203,8 @@ dialog { background: var(--surface); border-color: var(--line); }
 .setupFooter .primary { margin-inline-start: auto; min-width: 160px; }
 
 @media (max-width: 680px) {
-  header, main { width: calc(100% - 26px); }
-  header { height: 64px; }
+  .headerInner, main { width: calc(100% - 26px); }
+  .headerInner { height: 64px; }
   .brand { gap: 7px; }
   .brand strong { font-size: 1rem; white-space: nowrap; }
   .headerActions .rules { font-size: .72rem; padding-inline: 7px; }
@@ -454,13 +454,16 @@ header {
   position: sticky;
   inset-block-start: 0;
   z-index: 5;
+  width: 100%;
+  padding-block-start: env(safe-area-inset-top, 0px);
+  border-block-end: 1px solid var(--line);
   background: #102d24;
 }
 .restartButton { box-shadow: none; }
 .restartButton span { font-size: 25px; }
 @media (max-width: 375px) {
-  header .brand { gap: 5px; }
-  header .brand strong { font-size: .87rem; }
-  header .logo { width: 27px; }
+  .headerInner .brand { gap: 5px; }
+  .headerInner .brand strong { font-size: .87rem; }
+  .headerInner .logo { width: 27px; }
   .headerActions .rules { padding-inline: 5px; }
 }
