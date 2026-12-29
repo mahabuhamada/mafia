@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 144">
+<defs>
+<path id="h" d="M0 4C-10-3-4-8 0-4 4-8 10-3 0 4Z"/>
+<g id="corner" fill="#ac2133"><text x="6" y="18" font-family="Georgia,serif" font-size="17" font-weight="bold">J</text><use href="#h" transform="translate(12 26) scale(.68)"/></g>
+<g id="portrait" stroke="#273c33" stroke-width="1.3" stroke-linejoin="round">
+<path fill="#315b57" d="M21 72V63l16-10h26l16 10v9Z"/><path fill="#ddaa52" d="m32 56 13 16h-8L25 61m43-5L55 72h8l12-11"/>
+<path fill="#e8b986" d="M38 29h24v22l-12 8-12-8Z"/><path fill="#273c33" d="M39 46q4 7 11 4 7 3 11-4l-3 8-8 5-8-5Z"/><path fill="none" d="M44 40h2m8 0h2m-10 7 4-2 4 2"/>
+<path fill="#e4ae53" d="m35 31-1-12 7 4 4-6 5 7 5-7 4 6 7-4-1 12Z"/><path fill="#315b57" d="m48 28 2-3 2 3-2 3Z"/>
+</g></defs>
+<rect x="1" y="1" width="98" height="142" rx="7" fill="#fff7e7" stroke="#cfb98b" stroke-width="2"/>
+<rect x="20" y="13" width="60" height="118" fill="#f4e1b8" stroke="#ad8244"/>
+<use href="#portrait"/><use href="#portrait" transform="rotate(180 50 72)"/>
+<use href="#corner"/><use href="#corner" transform="rotate(180 50 72)"/>
+</svg>
