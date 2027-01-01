@@ -59,7 +59,7 @@ const tableAudio = (() => {
 })();
 const playerRecordings=new Map([
  ['عبدالله','abdallah'],['يوسف','yousef'],['محمود','mahmoud'],['محمد','mohammad'],
- ['براء','baraa'],['صهيب','sohaib'],['زياد','ziad'],['عزالدين','ezzeldin'],['منير','mounir']
+ ['براء','baraa'],['صهيب','sohaib'],['زياد','ziad'],['عزالدين','ezzeldin'],['منير','mounir'],['سينا','sina']
 ]);
 function seatCall(game,prefix,id){
  const spelling=(game.names[id]||'').replace(/[\s\u0640\u064B-\u065F]/g,'');

@@ -2,7 +2,7 @@
 const main=document.querySelector('#main'), book=document.querySelector('#book');
 const key='laylat-mafia-table-1';
 const minPlayers=5,maxPlayers=12;
-const suggestedNames=['عبدالله','يوسف','محمود','محمد','براء','صهيب','زياد','عزالدين','منير'];
+const suggestedNames=['عبدالله','يوسف','محمود','محمد','براء','صهيب','زياد','عزالدين','منير','سينا'];
 let suggestedSeat=null;
 const fresh=()=>({count:8,deckVersion:2,twoMafia:false,photoDeck:false,secondMafia:'silencer',secondMafiaEnabled:true,thirdMafiaEnabled:false,medicEnabled:true,extraRoles:[],sheikh:null,mode:'classic',narration:true,baraaJoke:true,page:'home',names:[],alive:[],round:1,mafia:null,medic:null,selfUsed:false});
 let g=fresh();
