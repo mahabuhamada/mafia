@@ -12,14 +12,14 @@ const privatePages=['pause','secret','absent'];
 const passingPhases=[
  ['تسجيل',['passHand','passPick','passRetry','roleHand','roleReveal']],
  ['نقاش',['passDiscussion','sniperTarget']],
- ['تصويت',['passFinal','passResult']],
+ ['تصويت',['passFinal','passResult','manualTie','tableTie']],
  ['ليل',['nightStage','nightHand','nightPick','nightReveal']],
  ['نتيجة',['passMorning','boyTarget','powerResult']]
 ];
 const classicPhases=[
  ['ليل',['ready','resume','pause','secret','absent']],
  ['نقاش',['talk']],
- ['تصويت',['voteMode','vote','tie','direct','tableTie']],
+ ['تصويت',['voteMode','vote','tie','direct','manualTie','tableTie']],
  ['نتيجة',['news','end']]
 ];
 function phaseHeader(){
@@ -107,6 +107,31 @@ function go(page){
  tableAudio.announce(sequence);
 }
 function choices(ids,label=name){return '<div class="choices">'+ids.map(id=>'<button class="choice" aria-pressed="false" data-id="'+id+'">'+label(id)+'</button>').join('')+'</div><button class="primary" data-act="confirm" disabled>تأكيد الاختيار</button><div id="err" role="status"></div>'}
+function manualVotePage(){return g.mode==='pass'?'passFinal':'direct'}
+function manualTieSeats(){return (g.manualTie||[]).filter(id=>g.alive.includes(id))}
+function manualVoting(){
+ const runoff=manualTieSeats();
+ const active=runoff.length===2;
+ const tool=active?action('tableTie','استمرّ التعادل','secondary'):action('openManualTie','إعادة التصويت عند التعادل','secondary');
+ const otherActions=g.mode==='classic'?'<div class="actions directTools">'+action('voteMode','تغيير طريقة التصويت','secondary')+'</div>':'';
+ return panel(
+   g.mode==='pass'?'قرار الفريق · الباقيين '+g.alive.length:'تصويت الطاولة',
+   active?'إعادة التصويت':'مين اخترتوا يطلع؟',
+   active?'صوّتوا بين الاسمين المتعادلين، وبعدين أكّدوا اسم اللي اخترتوه.':'صوّتوا بينكم، وبعدين اختاروا اسم اللاعب اللي رح يطلع وأكّدوه.',
+   '<div class="voteTopActions">'+tool+'</div>'+(g.mode==='pass'?dayNotices():'')+choices(active?runoff:g.alive)+otherActions
+ );
+}
+function manualTiePicker(){
+ const seats=manualTieSeats();
+ const options=g.alive.map(id=>{
+   const pressed=seats.includes(id);
+   return '<button type="button" class="choice'+(pressed?' on':'')+'" aria-pressed="'+pressed+'" data-tied-id="'+id+'">'+name(id)+'</button>';
+ }).join('');
+ return '<div class="choices" role="group" aria-label="الأسماء المتعادلة">'+options+'</div>'+
+   '<p role="status">حدّدتوا '+seats.length+' من ٢</p><div class="actions">'+
+   '<button class="primary" type="button" data-act="beginManualRunoff" '+(seats.length===2?'':'disabled')+'>ابدؤوا إعادة التصويت</button>'+
+   action('cancelManualTie','رجوع للتصويت','secondary')+'</div>';
+}
 const jack=11,queen=12,mafiaAce=13,king=14,silencer=15,citizen=16,mayor=17,sniper=18,goodBoy=19,referee=20;
 const roleCards={
  [king]:['شيخ المافيا','02-mafia-chief','يقود المافيا ويختار ضحيّة الليل.'],
@@ -381,7 +406,8 @@ function render(){
  const headline=winnerLabel(winner)||(g.hit===g.save?'الكل بخير':'خرج '+name(g.hit));
  const detail=g.hit===g.save?'الإسعاف نجحت، والكل بيكمّل.':'خرج '+name(g.hit)+' بالليل.';
  html=panel('نتيجة الليل',headline,detail,(g.hit===g.save?'':exitCard(g.hit))+(winner?action('again','العبوا من جديد'):g.pendingBoy?action('useBoy','اختيار الولد الصالح'):action('nextDiscussion','ابدؤوا نهار جديد')),'resultPanel');break}
- case 'passFinal':html=panel('قرار الفريق · الباقيين '+g.alive.length,'مين اخترتوا يطلع؟','احكوا وصوّتوا بينكم. لما تتفقوا، اختاروا اسم اللاعب اللي رح يطلع وأكّدوه.',dayNotices()+choices(g.alive));break;
+ case 'passFinal':case 'direct':html=manualVoting();break;
+ case 'manualTie':html=panel('إعادة التصويت','مين تعادلوا؟','حدّدوا الاسمين المتعادلين عشان تعيدوا التصويت بينهم.',manualTiePicker());break;
  case 'passResult':{
  const winner=gameWinner(g);
  const caught=winner==='citizens-win';
@@ -404,8 +430,7 @@ function render(){
  html=panel('اختيار سرّي', mafia?'دور المافيا':'دور بنت الإسعاف',intro?introPrompt:mafia?(g.twoMafia?'صاحب الشايب بيختار الضحية. إذا طلع، صاحب كرت المافيا بيختار.':'مين بدّك تخرجه الليلة؟'):g.selfUsed?'اختاري مين بدّك تحمي. استخدمتِ حماية نفسك.':'اختاري مين بدّك تحمي. بتقدري تحمي نفسك مرّة واحدة.',choices(ids));break}
  case 'talk':html=panel('النهار '+g.round+' · اللفة '+g.lap+' من 2',g.lap===1?'لفة الشكّ':'لفة الدفاع',g.lap===1?'كل واحد يحكي مين شاكك فيه وليش.':'كل واحد يردّ على الاتهامات ويحكي رأيه الأخير.','<div class="speaker">الدور على '+name(g.alive[g.cursor])+'</div><p>المتحدث '+(g.cursor+1)+' من '+g.alive.length+'</p>'+action('talkNext',g.cursor<g.alive.length-1?'المتحدث التالي':g.lap===1?'ابدأ اللفة الثانية':'افتح التصويت'));break;
  case 'voteMode':html=panel('النهار '+g.round+' · التصويت','كيف بدكم تصوّتوا؟','اختاروا طريقة التصويت لهالجولة.','<div class="modeList">'+action('individual','<b>صوت كل لاعب</b><small>مرّروا التلفون والحَكَم بيعدّ الأصوات.</small>','mode')+action('direct','<b>أعطِ الحَكَم الاسم مباشرة</b><small>صوّتوا حول الطاولة وسجّلوا اسم اللي طلع.</small>','mode')+'</div>');break;
- case 'direct':html=panel('تصويت الطاولة','مين اخترتوا يطلع؟','اختاروا الاسم بعد ما تحسموا التصويت، وبعدين أكّدوا.',choices(g.alive)+'<div class="actions directTools">'+action('voteMode','تغيير طريقة التصويت','secondary')+action('tableTie','استمرّ التعادل بعد الإعادة','secondary')+'</div>');break;
- case 'tableTie':html=panel('تصويت الطاولة','تمرّ الجولة بلا إقصاء؟','إذا تعادل التصويت مرتين، الكل بيكمل لليل.','<div class="actions">'+action('skipVote','تأكيد التعادل')+action('direct','رجوع للأسماء','secondary')+'</div>');break;
+ case 'tableTie':html=panel('تصويت الطاولة','تمرّ الجولة بلا إقصاء؟','إذا تعادل التصويت مرتين، الكل بيكمل لليل.','<div class="actions">'+action('skipVote','تأكيد التعادل')+action('returnManualVote','رجوع للأسماء','secondary')+'</div>');break;
  case 'vote':html=panel('النهار '+g.round+' · '+(g.runoff?'إعادة التصويت':'التصويت'),'صوت '+name(g.alive[g.cursor]),g.runoff?'اختاروا من الأسماء المتعادلة.':'اختاروا اللاعب اللي بدكم يطلع من الطاولة.',choices(g.candidates.filter(i=>i!==g.alive[g.cursor])));break;
  case 'tie':html=panel('صندوق التصويت','تعادلت الأصوات',g.candidates.map(name).join('، '),action('revote','صوّتوا بين المتعادلين'));break;
  case 'news':html=panel(g.next==='talk'?'طلع الصبح':'نتيجة التصويت',g.newsTitle,g.newsBody,exitCard(g.resultSeat)+action('continue',g.next==='talk'?'ابدأ لفة الحكي':'دخول الليل'),'resultPanel');break;
@@ -577,8 +602,15 @@ function confirmChoice(){if(selected===null)return;const id=selected;
  if(g.page==='boyTarget'){resolveBoy(id);return}
  if(g.page==='passPick'){finishPassPick(id);return}
  if(g.page==='nightPick'){recordNightChoice(id);return}
- if(g.page==='passFinal'){if(g.alive.includes(id)){g.accused=id;eliminatePass([id],'vote');go('passResult')}return}
- if(g.page==='direct'){removePlayer(id,false);return}
+ if(g.page==='passFinal'||g.page==='direct'){
+   const runoff=manualTieSeats();
+   if(!g.alive.includes(id)||(runoff.length===2&&!runoff.includes(id)))return;
+   delete g.manualTie;
+   if(g.page==='passFinal'){
+     g.accused=id;eliminatePass([id],'vote');go('passResult');
+   }else removePlayer(id,false);
+   return;
+ }
  if(g.page==='vote'){g.votes[id]=(g.votes[id]||0)+1;if(++g.cursor===g.alive.length){completeVote()}else{go('vote')}return}
  if(g.turn==='mafia'){
    if(g.intro && g.twoMafia && g.sheikh===null){
@@ -656,6 +688,16 @@ main.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b
  }
  if(b.dataset.suggestion){applySuggestion(b.dataset.suggestion);return}
  if(b.dataset.act==='fillNames'){applySuggestion();return}
+ if(b.dataset.tiedId!==undefined){
+   if(g.page!=='manualTie')return;
+   const id=Number(b.dataset.tiedId),seats=manualTieSeats();
+   if(!g.alive.includes(id))return;
+   if(seats.includes(id))g.manualTie=seats.filter(seat=>seat!==id);
+   else if(seats.length<2)g.manualTie=[...seats,id];
+   else return;
+   if(g.narration)tableAudio.effect('tap');
+   store();render();main.querySelector('[data-tied-id="'+id+'"]')?.focus();return;
+ }
  if(b.dataset.id!==undefined){if(g.narration)tableAudio.effect('tap');selected=Number(b.dataset.id);main.querySelectorAll('.choice').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))});main.querySelector('[data-act="confirm"]').disabled=false;return}
  switch(b.dataset.act){
  case 'judgeRemark':judgeComment();break;
@@ -677,7 +719,7 @@ main.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b
    else startDiscussion();
    break;
  case 'passNext':if(g.page==='passResult' && !gameWinner(g))nightStage('attack');break;
- case 'passVote':go('passFinal');break;
+ case 'passVote':delete g.manualTie;go('passFinal');break;
  case 'beginNightPass':go('nightHand');break;
  case 'openNightChoice':openNightChoice();break;
  case 'showMorning':if(g.page==='nightReveal')finishPassNight();break;
@@ -693,8 +735,27 @@ main.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b
  case 'openPass':openCardSelection();break;case 'passRegister':startPass();break;
  case 'confirm':confirmChoice();break;
  case 'talkNext':if(++g.cursor<g.alive.length)go('talk');else if(g.lap===1){g.lap=2;g.cursor=0;go('talk')}else go('voteMode');break;
- case 'voteMode':case 'direct':case 'tableTie':go(b.dataset.act);break;
- case 'individual':startVote(false);break;case 'skipVote':news('استمرّ التعادل','ما حدا بيطلع من التصويت هالجولة.','ready');break;
+ case 'voteMode':case 'direct':
+   delete g.manualTie;go(b.dataset.act);break;
+ case 'openManualTie':
+   if(g.page===manualVotePage()&&g.alive.length>=2){g.manualTie=[];go('manualTie')}
+   break;
+ case 'beginManualRunoff':
+   if(g.page==='manualTie'&&manualTieSeats().length===2)go(manualVotePage());
+   break;
+ case 'cancelManualTie':
+   if(g.page==='manualTie'){delete g.manualTie;go(manualVotePage())}
+   break;
+ case 'tableTie':
+   if(g.page===manualVotePage()&&manualTieSeats().length===2)go('tableTie');
+   break;
+ case 'returnManualVote':if(g.page==='tableTie')go(manualVotePage());break;
+ case 'individual':startVote(false);break;case 'skipVote':
+   if(g.page!=='tableTie')break;
+   delete g.manualTie;
+   if(g.mode==='pass')nightStage('attack');
+   else news('استمرّ التعادل','ما حدا بيطلع من التصويت هالجولة.','ready');
+   break;
  case 'revote':startVote(true);break;case 'continue':if(g.next==='talk')startTalk();else go('ready');break}
 });
 function suspendNight(){if(privatePages.includes(g.page)){nightActive=false;lock?.release().catch(()=>{});lock=null;go('resume')}}

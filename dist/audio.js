@@ -92,7 +92,11 @@ function screenAudio(game,previous){
    case 'roleReveal':return ['sfx/flip',...voice('keep-secret')];
    case 'passRetry':return voice('duplicate');
    case 'passDiscussion':return ['sfx/phase',...call('discuss',game.starter)];
-   case 'passFinal':case 'voteMode':return ['sfx/gavel','banter/closing',...voice('vote')];
+   case 'passFinal':case 'direct':
+     if(game.manualTie?.length===2)return ['sfx/gavel',...voice('vote')];
+     return game.page==='passFinal'?['sfx/gavel','banter/closing',...voice('vote')]:voice('vote');
+   case 'manualTie':return ['banter/draw',...voice('tie')];
+   case 'voteMode':return ['sfx/gavel','banter/closing',...voice('vote')];
    case 'passResult':return result('voted-out',game.accused,gameWinner(game));
    case 'nightStage':return ['sfx/phase',...(game.nightPhase==='attack'?['voice/night',game.sharedNight?{key:'voice/attack-silence',fallback:'voice/attack'}:'voice/attack']:game.nightPhase==='heal'?voice('heal'):[{key:'voice/silence'}])];
    case 'sniperTarget':case 'boyTarget':return ['sfx/phase',...voice('pick')];
@@ -111,7 +115,6 @@ function screenAudio(game,previous){
    case 'secret':return voice(game.turn==='mafia'?'mafia-wake':'medic-wake');
    case 'talk':return [...(game.lap===2 && game.cursor===0?voice('defense'):[]),...call('discuss',game.alive[game.cursor])];
    case 'vote':return [...(game.cursor===0?voice('vote'):[]),...call('pass-to',game.alive[game.cursor])];
-   case 'direct':return voice('vote');
    case 'tie':return ['banter/draw',...voice('tie')];
    case 'tableTie':return ['banter/draw',...voice('tie-again')];
    case 'end':return [...(previous==='pause'?voice('wake'):[]),...result(previous==='pause'?'night-out':'voted-out',game.eliminated,gameWinner(game))];

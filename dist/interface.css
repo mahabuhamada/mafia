@@ -467,3 +467,6 @@ header {
   .headerInner .logo { width: 27px; }
   .headerActions .rules { padding-inline: 5px; }
 }
+
+.voteTopActions { margin-block: 0 10px; }
+.voteTopActions .secondary { color: var(--gold); }
