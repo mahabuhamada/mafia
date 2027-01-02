@@ -4,7 +4,7 @@ const key='laylat-mafia-table-1';
 const minPlayers=5,maxPlayers=12;
 const suggestedNames=['عبدالله','يوسف','محمود','محمد','براء','صهيب','زياد','عزالدين','منير','سينا'];
 let suggestedSeat=null;
-const fresh=()=>({count:8,deckVersion:2,twoMafia:false,photoDeck:false,secondMafia:'silencer',secondMafiaEnabled:true,thirdMafiaEnabled:false,medicEnabled:true,extraRoles:[],sheikh:null,mode:'classic',narration:true,baraaJoke:true,page:'home',names:[],alive:[],round:1,mafia:null,medic:null,selfUsed:false});
+const fresh=()=>({count:8,deckVersion:2,twoMafia:false,photoDeck:false,secondMafia:'silencer',secondMafiaEnabled:true,thirdMafiaEnabled:false,medicEnabled:true,extraRoles:[],sheikh:null,mode:'classic',autoDeal:false,narration:true,baraaJoke:true,page:'home',names:[],alive:[],round:1,mafia:null,medic:null,selfUsed:false});
 let g=fresh();
 try{const data=JSON.parse(sessionStorage.getItem(key));if(data?.page==='setup' && Array.isArray(data.names) && Number.isInteger(data.count) && data.count>=minPlayers && data.count<=maxPlayers)g={...fresh(),...data};else if(data?.names?.length>=minPlayers && data.names.length<=maxPlayers && Array.isArray(data.alive))g={...fresh(),deckVersion:data.deckVersion??1,count:data.names.length,...data}}catch{}
 let selected=null, timer=null, lock=null, nightActive=false;
@@ -91,7 +91,7 @@ function roundBanter(){
  return hasBaraaRound()?'<p class="baraaLine">'+baraaRounds[baraaRoundIndex()]+'</p>':'';
 }
 function isBaraaCardTurn(game){
- return game.baraaJoke && game.page==='passHand' &&
+ return game.baraaJoke && (game.page==='passHand'||(game.autoDeal&&game.page==='roleHand')) &&
    isBaraa(game.passIndex);
 }
 function go(page){
@@ -203,11 +203,6 @@ function gameWinner(game){
  return members*2>=game.alive.length?'mafia-win':null;
 }
 function nightLeader(){return [g.sheikh,g.mafia,g.silencer].find(id=>g.alive.includes(id))}
-function deckHelp(){
- const numbers=deckRanks(g.count).filter(rank=>rank<queen);
- const range=numbers.includes(jack)?'كروت الكوبي من 2 إلى 10 والولد':'كروت الكوبي من 2 إلى '+numbers.at(-1);
- return 'وزّعوا '+range+'، وبنت الكوبي و'+cardName(mafiaAce)+(g.twoMafia?' والشايب.':'.');
-}
 function deckRanks(count){
  if(g.photoDeck){
    // A game already in progress keeps the roles distributed by its original version.
@@ -264,13 +259,14 @@ function shuffled(items){
  }
  return copy;
 }
-function openCardSelection(){
+function tableCards(){
  const roles=deckRanks(g.count);
+ if(!g.photoDeck)return roles;
  const special=roles.filter(rank=>rank!==citizen);
- const cards=g.photoDeck
-   ? [...special,...Array(g.count-special.length).fill(citizen)]
-   : roles;
- const previous=g.cardOrder;
+ return [...special,...Array(g.count-special.length).fill(citizen)];
+}
+function openCardSelection(){
+ const cards=tableCards(),previous=g.cardOrder;
  let order=shuffled(cards);
  if(previous?.length===cards.length){
    // Identical citizens may repeat in a slot. Every distinct role must move.
@@ -351,41 +347,44 @@ function judgeComment(){
  if(g.narration)tableAudio.announce(['sfx/pencil','banter/'+key]);
 }
 function render(){
+ document.querySelector('#legacyRules').hidden=g.mode!=='classic'||['home','setup'].includes(g.page);
  document.querySelector('#rules').hidden=privatePages.includes(g.page)||g.page==='resume'||g.page==='passPick'||g.page==='nightPick'||g.page==='roleReveal';
  let html='';
  switch(g.page){
- case 'home':html='<section class="hero"><div><div class="meta"><span>5–12 لاعب</span><span>تلفون واحد</span></div><h1>ليلة مافيا</h1><p>وزّعوا كروت الأدوار، واختاروا مين بينضم للطاولة.</p><div class="actions">'+action('setupPass','ابدؤوا بكروت الأدوار')+action('setup','اللعب بالتغميض','secondary')+'</div></div><div class="cards photoHero" aria-hidden="true"><img src="assets/role-cards/04-mafia-silencer.webp" alt=""><img src="assets/role-cards/mafia-card-back.webp" alt=""><img src="assets/role-cards/02-mafia-chief.webp" alt=""></div></section>';break;
+ case 'home':html='<section class="hero"><div><div class="meta"><span>5–12 لاعب</span><span>تلفون واحد</span></div><h1>ليلة مافيا</h1><p>العبوا بكروتكم أو خلّوا اللعبة توزّع الأدوار عليكم.</p><div class="actions">'+action('setupAuto','التوزيع التلقائي')+action('setupPass','مع كروت فعلية','secondary')+'</div></div><div class="cards photoHero" aria-hidden="true"><img src="assets/role-cards/04-mafia-silencer.webp" alt=""><img src="assets/role-cards/mafia-card-back.webp" alt=""><img src="assets/role-cards/02-mafia-chief.webp" alt=""></div></section>';break;
  case 'setup':{
  const countOptions=Array.from({length:maxPlayers-minPlayers+1},(_,i)=>i+minPlayers).map(n=>'<option value="'+n+'" '+(n===g.count?'selected':'')+'>'+n+'</option>').join('');
  const fields=Array.from({length:g.count},(_,i)=>'<label>'+(i+1)+'<input name="p'+i+'" aria-label="اسم اللاعب '+(i+1)+'" maxlength="28" autocomplete="off" placeholder="اللاعب '+(i+1)+'" value="'+escapeHTML(g.names[i]||'')+'"></label>').join('');
- const passing=g.mode==='pass';
- g.photoDeck=passing;
+ if(g.mode==='classic'){g.mode='pass';g.autoDeal=true}
+ g.photoDeck=true;
+ const method=g.autoDeal?'auto':'pass';
  const open=['optionalDeck','judgeCard','tablePreferences','suggestedPlayerNames'].filter(id=>main.querySelector('#'+id)?.open);
  const modeControl='<fieldset class="setupMode"><legend>طريقة اللعب</legend><div class="segments">'+
- [['pass','مرّر الجوال'],['classic','اللعب بالتغميض']].map(([value,label])=>
-   '<label><input type="radio" name="tableMode" id="mode-'+value+'" value="'+value+'" '+(value===g.mode?'checked':'')+'><span>'+label+'</span></label>'
+ [['auto','توزيع تلقائي'],['pass','كروت فعلية']].map(([value,label])=>
+   '<label><input type="radio" name="tableMode" id="mode-'+value+'" value="'+value+'" '+(value===method?'checked':'')+'><span>'+label+'</span></label>'
  ).join('')+'</div></fieldset>';
- const deck=passing?deckSettings(open):'<section class="setupSection"><h2>توزيعة الكروت</h2><p class="classicDeck">'+deckHelp()+'</p></section>';
- const setting=passing
-   ?'<label class="settingToggle"><input id="baraaJoke" type="checkbox" '+(g.baraaJoke?'checked':'')+'><span>نهفة براء<small>رَطَبَتْ القعدة</small></span></label>'
-   :'<label class="settingToggle"><input id="twoMafia" type="checkbox" '+(g.twoMafia?'checked':'')+'><span>مافيتان<small>قص الكوبي وشيخ المافيا</small></span></label>';
+ const deck=deckSettings(open);
+ const setting='<label class="settingToggle"><input id="baraaJoke" type="checkbox" '+(g.baraaJoke?'checked':'')+'><span>نهفة براء<small>رَطَبَتْ القعدة</small></span></label>';
+ const methodHint=g.autoDeal?'اللعبة بتوزّع الأدوار عشوائيًا، وكل لاعب بيشوف دوره على الجوال.':'وزّعوا كروتكم، وكل لاعب بيسجّل كرته على الجوال.';
  html=panel('تجهيز الطاولة','مين معنا الليلة؟','اختاروا طريقة اللعب ورتّبوا الأسماء حسب القعدة.',
  '<form id="names"><div class="setupLayout"><div class="setupOptions">'+
- '<section class="setupSection tableOptions">'+modeControl+'<label class="tableCount" for="playerCount"><span>عدد اللاعبين</span><span class="selectWrap"><select id="playerCount">'+countOptions+'</select></span></label></section>'+
+ '<section class="setupSection tableOptions">'+modeControl+'<p class="methodHint">'+methodHint+'</p><label class="tableCount" for="playerCount"><span>عدد اللاعبين</span><span class="selectWrap"><select id="playerCount">'+countOptions+'</select></span></label></section>'+
  deck+'<details id="tablePreferences" class="setupDetails preferences" '+(open.includes('tablePreferences')?'open':'')+'><summary>إعدادات إضافية</summary><div class="detailBody">'+setting+'</div></details></div>'+
  '<section class="setupSection playerSetup" aria-labelledby="playersTitle"><h2 id="playersTitle">أسماء اللاعبين</h2><div class="inputs">'+fields+'</div>'+
  '<p>الاسم الفاضي بياخد رقم مقعده.</p><details id="suggestedPlayerNames" class="setupDetails" '+(open.includes('suggestedPlayerNames')?'open':'')+'><summary>أسماء مقترحة</summary><div class="detailBody">'+nameSuggestions()+'</div></details></section></div>'+
- '<div class="setupFooter"><div id="err" role="alert"></div><button class="primary" type="submit">تثبيت اللاعبين</button></div></form>','setupPanel');break}
+ '<div class="setupFooter"><div id="err" role="alert"></div><button class="primary" type="submit">'+(g.autoDeal?'وزّعوا الأدوار':'تثبيت اللاعبين')+'</button></div></form>','setupPanel');break}
  case 'passHand':html=handoff('تسجيل الكروت · '+(g.passIndex+1)+' من '+g.count,g.passIndex,'خلّي الشاشة باتجاهك لما يصير الجوال بإيدك.','openPass','الجوال معي',isBaraaCardTurn(g)?'<p class="baraaLine">'+baraaLine+'</p>':'');break;
  case 'passPick':html=panel('اختيار خاص','أيّ كرت معك؟',g.photoDeck?'المس كرتك لتسجّله فورًا.':'اضغط على صورة كرتك وأكّد اختيارك.',cardPicker(),'registrationPanel');break;
- case 'roleHand':html=handoff('تعارف سرّي · '+(g.passIndex+1)+' من '+g.count,g.passIndex,'خلّي الشاشة باتجاهك عشان تشوف دورك لحالك.','showRole','الجوال معي');break;
+ case 'roleHand':html=handoff((g.autoDeal?'كشف الأدوار · ':'تعارف سرّي · ')+(g.passIndex+1)+' من '+g.count,g.passIndex,'خلّي الشاشة باتجاهك عشان تشوف دورك لحالك.','showRole','الجوال معي',isBaraaCardTurn(g)?'<p class="baraaLine">'+baraaLine+'</p>':'');break;
  case 'roleReveal':{
  const player=g.passIndex;
  const partners=mafiaTeam(g).includes(player)?mafiaTeam(g).filter(id=>id!==player):[];
  const rank=shownCard(player);
  const role=g.photoDeck?cardName(rank):player===g.mafia?'المافيا':player===g.sheikh?'شيخ المافيا':player===g.medic?'بنت الإسعاف':'مواطن';
- const detail=partners.length?'فريقك بالمافيا: '+partners.map(name).join('، '):'كرتك: '+cardName(rank);
- html=panel('تعارف سرّي','شوف دورك بالسرّ','وجّه الشاشة ناحيتك، واضغط مطوّلًا. لما ترفع إصبعك، الدور بيختفي.',pressToSee('<strong>'+role+'</strong><span>'+detail+'</span>')+action('hideRole','إخفاء وتمرير'));break}
+ const details=partners.length?'<span>فريقك بالمافيا: '+partners.map(name).join('، ')+'</span>':'';
+ const face=g.autoDeal?cardImage(rank):'';
+ const content='<strong>'+role+'</strong>'+details+face;
+ html=panel('تعارف سرّي','شوف دورك بالسرّ','وجّه الشاشة ناحيتك، واضغط مطوّلًا. لما ترفع إصبعك، الدور بيختفي.',pressToSee(content)+action('hideRole',g.passIndex+1===g.count?'إخفاء وبدء النقاش':'إخفاء وتمرير'),g.autoDeal?'roleDealPanel':'');break}
  case 'passRetry':html=panel('تسجيل الكروت','توزيعة الكروت ما تطابقت','راجعوا عدد كل دور في التوزيعة وسجّلوا الكروت من جديد.',action('passRegister','إعادة تسجيل الكروت'));break;
  case 'passDiscussion':html=panel('النهار '+g.round+' · مرحلة الحديث','ابدأوا الحديث من عند '+name(g.starter),'احكوا وصوّتوا بينكم. لما تخلصوا، سجّلوا اسم اللاعب اللي اخترتوه.',roundBanter()+dayPowers()+action('passVote','خلصنا الحديث والتصويت'));break;
  case 'sniperTarget':
@@ -493,7 +492,14 @@ function completeVote(){const max=Math.max(...Object.values(g.votes));const top=
  if(g.runoff){news('استمرّ التعادل','ما حدا بيطلع من التصويت هالجولة.','ready');return}
  g.candidates=top;go('tie')}
 function startPass(){
- g.cardDeckVersion??=3;g.passIndex=0;g.claims=[];delete g.cardOrder;go('passHand');
+ g.cardDeckVersion??=3;g.passIndex=0;delete g.cardOrder;
+ if(g.autoDeal){
+   g.claims=shuffled(tableCards());
+   applyAssignedRoles();
+   go('roleHand');
+ }else{
+   g.claims=[];go('passHand');
+ }
 }
 function finishPassPick(card){
  if(!deckRanks(g.count).includes(card))return;
@@ -503,11 +509,14 @@ function finishPassPick(card){
    ? deckRanks(g.count).filter(rank=>rank!==citizen).every(rank=>g.claims.filter(value=>value===rank).length===1)
    : new Set(g.claims).size===g.count;
  if(!valid){go('passRetry');return}
+ applyAssignedRoles();
+ if(mafiaTeam(g).length>1){g.passIndex=0;go('roleHand')}
+ else startDiscussion();
+}
+function applyAssignedRoles(){
  const seatFor=rank=>{const seat=g.claims.indexOf(rank);return seat<0?null:seat};
  g.mafia=seatFor(mafiaAce);g.sheikh=seatFor(king);g.medic=seatFor(queen);
  g.silencer=g.photoDeck?seatFor(silencer):null;
- if(mafiaTeam(g).length>1){g.passIndex=0;go('roleHand')}
- else startDiscussion();
 }
 function startDiscussion(){
  g.starter=randomItem(g.alive);
@@ -638,16 +647,15 @@ main.addEventListener('input',e=>{
 main.addEventListener('change',e=>{
  if(e.target.id==='baraaJoke'){g.baraaJoke=e.target.checked;store();return}
  if(e.target.matches('.inputs input'))setupReaction();
- if(['tableMode','secondMafia'].includes(e.target.name)||['playerCount','twoMafia','thirdMafia'].includes(e.target.id)){
+ if(['tableMode','secondMafia'].includes(e.target.name)||['playerCount','thirdMafia'].includes(e.target.id)){
    main.querySelectorAll('.inputs input').forEach((el,i)=>{g.names[i]=el.value});
    if(e.target.id==='playerCount'){
      g.count=Number(e.target.value);
      if(g.count<minThreeMafia)g.thirdMafiaEnabled=false;
      g.extraRoles=configuredRoles();
    }
-   if(e.target.name==='tableMode'){g.mode=e.target.value;g.photoDeck=g.mode==='pass'}
+   if(e.target.name==='tableMode')g.autoDeal=e.target.value==='auto';
    if(e.target.name==='secondMafia')g.secondMafia=e.target.value;
-   if(e.target.id==='twoMafia')g.twoMafia=e.target.checked;
    if(e.target.id==='thirdMafia'){
      if(!g.secondMafiaEnabled||g.count<minThreeMafia||(e.target.checked&&configuredRoles().length>=roleCapacity()))return;
      g.thirdMafiaEnabled=e.target.checked;
@@ -655,7 +663,7 @@ main.addEventListener('change',e=>{
    store();render();document.getElementById(e.target.id)?.focus();
  }
 });
-main.addEventListener('submit',e=>{if(e.target.id!=='names')return;e.preventDefault();const values=[...e.target.querySelectorAll('.inputs input')].map((el,i)=>el.value.trim()||'اللاعب '+(i+1));if(new Set(values).size!==values.length){document.querySelector('#err').textContent='اختاروا اسم مختلف لكل لاعب.';if(g.narration)tableAudio.announce(['banter/duplicate-name']);return}g={...fresh(),count:values.length,narration:g.narration,mode:g.mode,twoMafia:g.photoDeck||g.twoMafia,photoDeck:g.photoDeck,extraRoles:configuredRoles(),secondMafia:g.secondMafia,secondMafiaEnabled:g.secondMafiaEnabled,thirdMafiaEnabled:hasThirdMafia(),medicEnabled:g.medicEnabled,baraaJoke:g.baraaJoke};g.names=values;g.alive=values.map((_,i)=>i);if(g.mode==='pass')startPass();else go('ready')});
+main.addEventListener('submit',e=>{if(e.target.id!=='names')return;e.preventDefault();const values=[...e.target.querySelectorAll('.inputs input')].map((el,i)=>el.value.trim()||'اللاعب '+(i+1));if(new Set(values).size!==values.length){document.querySelector('#err').textContent='اختاروا اسم مختلف لكل لاعب.';if(g.narration)tableAudio.announce(['banter/duplicate-name']);return}g={...fresh(),count:values.length,narration:g.narration,mode:g.mode,autoDeal:g.autoDeal,twoMafia:g.photoDeck||g.twoMafia,photoDeck:g.photoDeck,extraRoles:configuredRoles(),secondMafia:g.secondMafia,secondMafiaEnabled:g.secondMafiaEnabled,thirdMafiaEnabled:hasThirdMafia(),medicEnabled:g.medicEnabled,baraaJoke:g.baraaJoke};g.names=values;g.alive=values.map((_,i)=>i);if(g.mode==='pass')startPass();else go('ready')});
 main.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.showRank!==undefined){
    const id=Number(b.dataset.seat),rank=Number(b.dataset.showRank);
@@ -724,7 +732,8 @@ main.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b
  case 'openNightChoice':openNightChoice();break;
  case 'showMorning':if(g.page==='nightReveal')finishPassNight();break;
  case 'nextDiscussion':startDiscussion();break;
- case 'setupPass':g.mode='pass';g.photoDeck=true;go('setup');break;case 'setup':g.mode='classic';g.photoDeck=false;go('setup');break;case 'again':restartTable();break;
+ case 'setupPass':case 'setupAuto':
+   g.mode='pass';g.photoDeck=true;g.autoDeal=b.dataset.act==='setupAuto';go('setup');break;case 'again':restartTable();break;
  case 'test':{
  const ok=await tableAudio.unlock();
  if(g.narration && ok)tableAudio.announce(['voice/test']);
@@ -796,12 +805,12 @@ document.querySelector('#sound').onclick=async ()=>{
 };
 const restartDialog=document.querySelector('#restartDialog');
 function restartTable(){
- const {names,count,narration,mode,baraaJoke,extraRoles,secondMafia,secondMafiaEnabled,thirdMafiaEnabled,medicEnabled}=g;
+ const {names,count,narration,mode,autoDeal,baraaJoke,extraRoles,secondMafia,secondMafiaEnabled,thirdMafiaEnabled,medicEnabled}=g;
  tableAudio.stop();
  clearTimeout(timer);
  nightActive=false;
  lock?.release().catch(()=>{});lock=null;
- g={...fresh(),names:[...names],count,narration,mode,baraaJoke,extraRoles,secondMafia,secondMafiaEnabled,thirdMafiaEnabled,medicEnabled};
+ g={...fresh(),names:[...names],count,narration,mode,autoDeal,baraaJoke,extraRoles,secondMafia,secondMafiaEnabled,thirdMafiaEnabled,medicEnabled};
  go('setup');
 }
 function askRestart(){

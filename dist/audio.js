@@ -85,10 +85,10 @@ function screenAudio(game,previous){
  };
  switch(game.page){
    case 'home':return voice('welcome');
-   case 'setup':return voice('setup','deal');
+   case 'setup':return game.autoDeal?voice('setup'):voice('setup','deal');
    case 'passHand':return [...(game.passIndex===0?voice('register'):[]),...call('pass-to',game.passIndex)];
    case 'passPick':return ['sfx/flip',...voice('flip')];
-   case 'roleHand':return [...(game.passIndex===0?voice('keep-secret'):[]),...call('pass-to',game.passIndex)];
+   case 'roleHand':return [...(game.passIndex===0?[...(game.autoDeal?['sfx/shuffle']:[]),...voice('keep-secret')]:[]),...call('pass-to',game.passIndex)];
    case 'roleReveal':return ['sfx/flip',...voice('keep-secret')];
    case 'passRetry':return voice('duplicate');
    case 'passDiscussion':return ['sfx/phase',...call('discuss',game.starter)];
